@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap");
+
+@theme {
+  --color-afre-green: #003378;
+  --color-afre-dark: #00265b;
+  --color-afre-orange: #f0884b;
+  --color-afre-light: #f3f6fc;
+
+  --color-brand-blue: #003378;
+  --color-brand-secondary: #384e92;
+  --color-brand-orange: #f0884b;
+
+  --font-heading: "Poppins", sans-serif;
+  --font-body: "DM Sans", sans-serif;
+}
+
+body {
+  margin: 0;
+  font-family: "DM Sans", sans-serif;
+  color: #263449;
+  background: white;
+}
+
+html {
+  scroll-behavior: smooth;
+}
