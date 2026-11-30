@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Send } from "lucide-react";
+import { FaPaperPlane } from "react-icons/fa";
 
 export default function Newsletter() {
   const [email, setEmail] = useState("");
@@ -52,7 +52,7 @@ export default function Newsletter() {
             type="submit"
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-orange px-6 py-4 font-bold text-white transition hover:bg-orange-600"
           >
-            Subscribe <Send size={17} />
+            Subscribe <FaPaperPlane size={17} />
           </button>
         </form>
 

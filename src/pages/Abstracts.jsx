@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FileText, Upload, CheckCircle2 } from "lucide-react";
+import { FaCheckCircle, FaFileAlt, FaUpload } from "react-icons/fa";
 import PageHero from "../components/PageHero";
 import SectionHeading from "../components/SectionHeading";
 
@@ -49,7 +49,7 @@ export default function Abstracts() {
             />
 
             <div className="rounded-2xl bg-brand-blue p-7 text-white">
-              <FileText size={35} className="text-orange-300" />
+              <FaFileAlt size={35} className="text-orange-300" />
 
               <h3 className="mt-5 text-xl font-bold">Before You Submit</h3>
 
@@ -175,7 +175,7 @@ export default function Abstracts() {
                 </label>
 
                 <label className="flex cursor-pointer flex-col items-center rounded-xl border-2 border-dashed border-slate-300 px-5 py-8 text-center transition hover:border-brand-orange">
-                  <Upload size={30} className="text-brand-orange" />
+                  <FaUpload size={30} className="text-brand-orange" />
 
                   <span className="mt-3 font-semibold text-brand-blue">
                     Choose a document
@@ -207,7 +207,7 @@ export default function Abstracts() {
               type="submit"
               className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-orange px-6 py-4 font-bold text-white transition hover:bg-orange-600"
             >
-              Submit Abstract <CheckCircle2 size={18} />
+              Submit Abstract <FaCheckCircle size={18} />
             </button>
 
             {message && (

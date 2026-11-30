@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { FaArrowRight } from "react-icons/fa";
 
 const images = [
   {
@@ -32,7 +32,7 @@ function Gallery() {
           </div>
 
           <Link to="/gallery" className="text-link">
-            View More Pictures <ArrowRight size={17} />
+            View More Pictures <FaArrowRight size={17} />
           </Link>
         </div>
 

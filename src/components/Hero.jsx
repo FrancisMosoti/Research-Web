@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { FaArrowRight } from "react-icons/fa";
 
 export default function Hero() {
   return (
@@ -30,7 +30,7 @@ export default function Hero() {
             to="/events"
             className="bg-brand-orange hover:bg-white hover:text-brand-blue px-7 py-4 rounded-md font-bold flex items-center gap-2 transition"
           >
-            Explore Events <ArrowRight size={18} />
+            Explore Events <FaArrowRight size={18} />
           </Link>
 
           <Link

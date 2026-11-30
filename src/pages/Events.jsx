@@ -1,4 +1,4 @@
-import { CalendarDays, MapPin, ArrowRight } from "lucide-react";
+import { FaArrowRight, FaCalendarAlt, FaMapMarkerAlt } from "react-icons/fa";
 
 const events = [
   {
@@ -63,11 +63,11 @@ export default function Events() {
                 <div className="p-7">
                   <div className="mb-4 flex flex-wrap gap-4 text-sm text-brand-secondary">
                     <span className="flex items-center gap-2">
-                      <CalendarDays size={17} />
+                      <FaCalendarAlt size={17} />
                       {event.date}
                     </span>
                     <span className="flex items-center gap-2">
-                      <MapPin size={17} />
+                      <FaMapMarkerAlt size={17} />
                       {event.location}
                     </span>
                   </div>
@@ -81,7 +81,7 @@ export default function Events() {
                   </p>
 
                   <button className="mt-6 flex items-center gap-2 font-semibold text-brand-orange hover:text-brand-blue">
-                    Learn More <ArrowRight size={18} />
+                    Learn More <FaArrowRight size={18} />
                   </button>
                 </div>
               </article>

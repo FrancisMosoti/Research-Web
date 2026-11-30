@@ -1,4 +1,8 @@
-import { CalendarDays, MapPin, ArrowUpRight } from "lucide-react";
+import {
+  FaCalendarAlt,
+  FaExternalLinkAlt,
+  FaMapMarkerAlt,
+} from "react-icons/fa";
 
 export default function EventCard({ event }) {
   return (
@@ -19,11 +23,11 @@ export default function EventCard({ event }) {
       <div className="p-6">
         <div className="flex flex-wrap gap-4 text-sm text-brand-secondary">
           <span className="flex items-center gap-2">
-            <CalendarDays size={16} />
+            <FaCalendarAlt size={16} />
             {event.date}
           </span>
           <span className="flex items-center gap-2">
-            <MapPin size={16} />
+            <FaMapMarkerAlt size={16} />
             {event.location}
           </span>
         </div>
@@ -38,7 +42,7 @@ export default function EventCard({ event }) {
           href={event.link || "/events"}
           className="mt-5 inline-flex items-center gap-2 font-semibold text-brand-orange hover:text-brand-blue"
         >
-          View details <ArrowUpRight size={17} />
+          View details <FaExternalLinkAlt size={17} />
         </a>
       </div>
     </article>

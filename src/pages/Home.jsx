@@ -1,11 +1,11 @@
 import { Link } from "react-router-dom";
 import {
-  ArrowRight,
-  BookOpen,
-  Users,
-  Globe2,
-  CalendarDays,
-} from "lucide-react";
+  FaArrowRight,
+  FaBookOpen,
+  FaCalendarAlt,
+  FaGlobeAfrica,
+  FaUsers,
+} from "react-icons/fa";
 
 import SectionHeading from "../components/SectionHeading";
 import EventCard from "../components/EventCard";
@@ -46,19 +46,19 @@ const events = [
 
 const focusAreas = [
   {
-    icon: BookOpen,
+    icon: FaBookOpen,
     title: "Education",
     description:
       "Supporting health professions education and lifelong learning.",
   },
   {
-    icon: Users,
+    icon: FaUsers,
     title: "Collaboration",
     description:
       "Building connections between institutions and health professionals.",
   },
   {
-    icon: Globe2,
+    icon: FaGlobeAfrica,
     title: "Research",
     description:
       "Encouraging research, knowledge sharing and evidence-informed practice.",
@@ -92,7 +92,7 @@ export default function Home() {
               to="/events"
               className="inline-flex items-center gap-2 rounded-xl bg-brand-orange px-7 py-4 font-bold text-white transition hover:bg-orange-600"
             >
-              Explore Events <ArrowRight size={18} />
+              Explore Events               <FaArrowRight size={18} />
             </Link>
 
             <Link
@@ -124,7 +124,7 @@ export default function Home() {
               to="/events"
               className="mt-7 inline-flex items-center gap-2 font-bold text-brand-orange hover:text-brand-blue"
             >
-              Discover more <ArrowRight size={18} />
+              Discover more               <FaArrowRight size={18} />
             </Link>
           </div>
 
@@ -189,7 +189,7 @@ export default function Home() {
               to="/events"
               className="mb-10 inline-flex items-center gap-2 font-bold text-brand-orange hover:text-brand-blue"
             >
-              All Events <ArrowRight size={18} />
+              All Events               <FaArrowRight size={18} />
             </Link>
           </div>
 
@@ -204,7 +204,7 @@ export default function Home() {
       {/* Call to action */}
       <section className="bg-brand-blue px-6 py-16 text-center text-white">
         <div className="mx-auto max-w-3xl">
-          <CalendarDays className="mx-auto text-orange-300" size={40} />
+          <FaCalendarAlt className="mx-auto text-orange-300" size={40} />
 
           <h2 className="mt-5 text-3xl font-bold md:text-4xl">
             Be Part of the Conversation

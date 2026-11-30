@@ -1,4 +1,4 @@
-import { Clock3, MapPin } from "lucide-react";
+import { FaRegClock, FaMapMarkerAlt } from "react-icons/fa";
 import PageHero from "../components/PageHero";
 import SectionHeading from "../components/SectionHeading";
 
@@ -54,7 +54,7 @@ export default function Agenda() {
 
           <div className="mb-8 flex flex-wrap gap-5 rounded-2xl bg-white p-6 shadow-sm">
             <div className="flex items-center gap-3">
-              <MapPin className="text-brand-orange" />
+              <FaMapMarkerAlt className="text-brand-orange" />
               <div>
                 <p className="text-xs text-slate-500">Venue</p>
                 <p className="font-semibold text-brand-blue">To be announced</p>
@@ -62,7 +62,7 @@ export default function Agenda() {
             </div>
 
             <div className="flex items-center gap-3">
-              <Clock3 className="text-brand-orange" />
+              <FaRegClock className="text-brand-orange" />
               <div>
                 <p className="text-xs text-slate-500">Schedule</p>
                 <p className="font-semibold text-brand-blue">
