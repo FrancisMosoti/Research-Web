@@ -1,7 +1,7 @@
 import {
   FaFacebookF,
   FaInstagram,
-  FaLinkedinIn,
+  FaTwitter,
   FaEnvelope,
 } from "react-icons/fa";
 
@@ -10,22 +10,22 @@ export default function Footer() {
     {
       icon: FaFacebookF,
       label: "Facebook",
-      url: "#",
+      url: "https://www.facebook.com/tvetcdacc",
     },
     {
       icon: FaInstagram,
       label: "Instagram",
-      url: "#",
+      url: "https://www.instagram.com/tvet_cdacc/",
     },
     {
-      icon: FaLinkedinIn,
-      label: "LinkedIn",
-      url: "#",
+      icon: FaTwitter,
+      label: "X",
+      url: "https://x.com/cdacc_tvet",
     },
     {
       icon: FaEnvelope,
       label: "Email",
-      url: "mailto:info@example.com",
+      url: "mailto:conference@tvetcdacc.go.ke",
     },
   ];
 

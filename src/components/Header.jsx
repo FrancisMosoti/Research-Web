@@ -5,7 +5,7 @@ import {
   FaTimes,
   FaFacebookF,
   FaInstagram,
-  FaLinkedinIn,
+  FaTwitter,
   FaEnvelope,
   FaChevronDown,
 } from "react-icons/fa";
@@ -28,7 +28,7 @@ export default function Header() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-2">
           <div className="flex items-center gap-5 text-sm">
             <a
-              href="mailto:info@afrehealth.org"
+              href="mailto:conference@tvetcdacc.go.ke"
               className="flex items-center gap-2 hover:text-orange-300"
             >
               <FaEnvelope />
@@ -41,18 +41,26 @@ export default function Header() {
           </div>
 
           <div className="flex items-center gap-4">
-            <a href="#" aria-label="Facebook" className="hover:text-orange-300">
+            <a
+              href="https://www.facebook.com/tvetcdacc"
+              aria-label="Facebook"
+              className="hover:text-orange-300"
+            >
               <FaFacebookF />
             </a>
             <a
-              href="#"
+              href="https://www.instagram.com/tvet_cdacc/"
               aria-label="Instagram"
               className="hover:text-orange-300"
             >
               <FaInstagram />
             </a>
-            <a href="#" aria-label="LinkedIn" className="hover:text-orange-300">
-              <FaLinkedinIn />
+            <a
+              href="https://x.com/cdacc_tvet"
+              aria-label="X"
+              className="hover:text-orange-300"
+            >
+              <FaTwitter />
             </a>
           </div>
         </div>
@@ -144,16 +152,16 @@ export default function Header() {
           </div>
 
           <div className="mt-5 flex justify-center gap-6 border-t border-slate-100 pt-5 text-xl text-brand-blue">
-            <a href="#" aria-label="Facebook">
+            <a href="https://www.facebook.com/tvetcdacc" aria-label="Facebook">
               <FaFacebookF />
             </a>
-            <a href="#" aria-label="Instagram">
+            <a href="https://www.instagram.com/tvet_cdacc/" aria-label="Instagram">
               <FaInstagram />
             </a>
-            <a href="#" aria-label="LinkedIn">
-              <FaLinkedinIn />
+            <a href="https://x.com/cdacc_tvet" aria-label="X">
+              <FaTwitter />
             </a>
-            <a href="mailto:info@afrehealth.org" aria-label="Email">
+            <a href="mailto:conference@tvetcdacc.go.ke" aria-label="Email">
               <FaEnvelope />
             </a>
           </div>

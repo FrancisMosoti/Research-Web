@@ -8,6 +8,7 @@ import Events from "./pages/Events";
 import GalleryPage from "./pages/GalleryPage";
 import Agenda from "./pages/Agenda";
 import Abstracts from "./pages/Abstracts";
+import EventDetails from "./pages/EventDetails";
 import NotFound from "./pages/NotFound";
 
 export default function App() {
@@ -19,6 +20,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/events" element={<Events />} />
+          <Route path="/events/:eventId" element={<EventDetails />} />
           <Route path="/gallery" element={<GalleryPage />} />
           <Route path="/agenda" element={<Agenda />} />
           <Route path="/abstracts" element={<Abstracts />} />
