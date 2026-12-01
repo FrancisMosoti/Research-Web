@@ -13,34 +13,14 @@ import Newsletter from "../components/Newsletter";
 
 const events = [
   {
-    title: "TVET CDACC Annual Conference",
-    date: "Coming soon",
-    location: "Africa",
-    category: "Conference",
+    title: "1st International Curriculum and Assessment Conference",
+    date: "25–27 May 2027",
+    location: "Venue to be announced",
+    category: "Call for Abstracts",
     description:
-      "A gathering for healthcare professionals, educators and researchers to share ideas and strengthen collaboration.",
+      "Advancing Competency-Based Education and Training for Sustainable Development Through Research, Innovation and Industry Partnerships.",
     image: "https://images.unsplash.com/photo-1511578314322-379afb476865",
-    link: "/events",
-  },
-  {
-    title: "Healthcare Research Workshop",
-    date: "Coming soon",
-    location: "Online",
-    category: "Workshop",
-    description:
-      "Explore research approaches, knowledge exchange and practical healthcare innovations.",
-    image: "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4",
-    link: "/events",
-  },
-  {
-    title: "Health Education Forum",
-    date: "Coming soon",
-    location: "Africa",
-    category: "Forum",
-    description:
-      "Connect with colleagues working to advance health professions education.",
-    image: "https://images.unsplash.com/photo-1523580494863-6f3031224c94",
-    link: "/events",
+    link: "/events/tvet-cdacc-international-conference",
   },
 ];
 
@@ -92,7 +72,7 @@ export default function Home() {
               to="/events"
               className="inline-flex items-center gap-2 rounded-xl bg-brand-orange px-7 py-4 font-bold text-white transition hover:bg-orange-600"
             >
-              Explore Events               <FaArrowRight size={18} />
+              Explore Events <FaArrowRight size={18} />
             </Link>
 
             <Link
@@ -124,7 +104,7 @@ export default function Home() {
               to="/events"
               className="mt-7 inline-flex items-center gap-2 font-bold text-brand-orange hover:text-brand-blue"
             >
-              Discover more               <FaArrowRight size={18} />
+              Discover more <FaArrowRight size={18} />
             </Link>
           </div>
 
@@ -189,7 +169,7 @@ export default function Home() {
               to="/events"
               className="mb-10 inline-flex items-center gap-2 font-bold text-brand-orange hover:text-brand-blue"
             >
-              All Events               <FaArrowRight size={18} />
+              All Events <FaArrowRight size={18} />
             </Link>
           </div>
 
