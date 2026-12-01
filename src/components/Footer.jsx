@@ -39,8 +39,8 @@ export default function Footer() {
           <div className="mt-3 h-1 w-14 rounded bg-brand-orange" />
 
           <p className="mt-5 max-w-sm leading-7 text-blue-100">
-            Advancing healthcare education, research and collaboration across
-            Africa.
+            Supporting quality TVET through competency-based curricula,
+            assessment, certification, research and collaboration.
           </p>
         </div>
 
