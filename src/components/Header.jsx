@@ -100,12 +100,20 @@ export default function Header() {
             </NavLink>
           ))}
 
-          <Link
-            to="/abstracts"
-            className="rounded-lg bg-brand-orange px-5 py-3 text-sm font-bold text-white transition hover:bg-orange-600"
-          >
-            Submit Abstract
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link
+              to="/login"
+              className="rounded-lg border border-brand-blue px-5 py-3 text-sm font-bold text-brand-blue transition hover:bg-brand-blue hover:text-white"
+            >
+              Login
+            </Link>
+            <Link
+              to="/abstracts"
+              className="rounded-lg bg-brand-orange px-5 py-3 text-sm font-bold text-white transition hover:bg-orange-600"
+            >
+              Submit Abstract
+            </Link>
+          </div>
         </nav>
 
         {/* Mobile menu button */}
@@ -142,13 +150,22 @@ export default function Header() {
               </NavLink>
             ))}
 
-            <Link
-              to="/abstracts"
-              onClick={() => setMenuOpen(false)}
-              className="mt-2 rounded-lg bg-brand-orange px-5 py-3 text-center font-bold text-white hover:bg-orange-600"
-            >
-              Submit Abstract
-            </Link>
+            <div className="mt-2 grid grid-cols-2 gap-3">
+              <Link
+                to="/login"
+                onClick={() => setMenuOpen(false)}
+                className="rounded-lg border border-brand-blue px-5 py-3 text-center font-bold text-brand-blue hover:bg-brand-blue hover:text-white"
+              >
+                Login
+              </Link>
+              <Link
+                to="/abstracts"
+                onClick={() => setMenuOpen(false)}
+                className="rounded-lg bg-brand-orange px-5 py-3 text-center font-bold text-white hover:bg-orange-600"
+              >
+                Submit Abstract
+              </Link>
+            </div>
           </div>
 
           <div className="mt-5 flex justify-center gap-6 border-t border-slate-100 pt-5 text-xl text-brand-blue">
