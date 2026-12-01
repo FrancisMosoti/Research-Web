@@ -8,7 +8,11 @@ export default function Abstracts() {
     title: "",
     author: "",
     email: "",
+    phone: "",
     institution: "",
+    city: "",
+    country: "",
+    coAuthors: "",
     category: "",
     summary: "",
   });
@@ -105,7 +109,7 @@ export default function Abstracts() {
 
               <div>
                 <label className="mb-2 block text-sm font-semibold text-slate-700">
-                  Email Address *
+                  Author Email *
                 </label>
                 <input
                   required
@@ -120,7 +124,22 @@ export default function Abstracts() {
 
               <div>
                 <label className="mb-2 block text-sm font-semibold text-slate-700">
-                  Institution *
+                  Author Phone *
+                </label>
+                <input
+                  required
+                  type="tel"
+                  name="phone"
+                  value={form.phone}
+                  onChange={updateField}
+                  placeholder="Phone number"
+                  className="w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-brand-secondary focus:ring-2 focus:ring-brand-secondary/20"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-slate-700">
+                  Author's Institution *
                 </label>
                 <input
                   required
@@ -128,6 +147,34 @@ export default function Abstracts() {
                   value={form.institution}
                   onChange={updateField}
                   placeholder="Institution or organisation"
+                  className="w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-brand-secondary focus:ring-2 focus:ring-brand-secondary/20"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-slate-700">
+                  City *
+                </label>
+                <input
+                  required
+                  name="city"
+                  value={form.city}
+                  onChange={updateField}
+                  placeholder="City"
+                  className="w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-brand-secondary focus:ring-2 focus:ring-brand-secondary/20"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-slate-700">
+                  Country *
+                </label>
+                <input
+                  required
+                  name="country"
+                  value={form.country}
+                  onChange={updateField}
+                  placeholder="Country"
                   className="w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-brand-secondary focus:ring-2 focus:ring-brand-secondary/20"
                 />
               </div>
