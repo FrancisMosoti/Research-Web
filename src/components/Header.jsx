@@ -36,7 +36,7 @@ export default function Header() {
             </a>
 
             <span className="text-blue-200">
-              Advancing Health Through Collaboration
+              Advancing TVET Through Research and Collaboration
             </span>
           </div>
 

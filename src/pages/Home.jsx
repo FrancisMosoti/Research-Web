@@ -29,19 +29,19 @@ const focusAreas = [
     icon: FaBookOpen,
     title: "Education",
     description:
-      "Supporting health professions education and lifelong learning.",
+      "Developing industry-relevant curricula and strengthening competency-based education and training.",
   },
   {
     icon: FaUsers,
     title: "Collaboration",
     description:
-      "Building connections between institutions and health professionals.",
+      "Connecting educators, industry, institutions and partners to share expertise and respond to workforce needs.",
   },
   {
     icon: FaGlobeAfrica,
     title: "Research",
     description:
-      "Encouraging research, knowledge sharing and evidence-informed practice.",
+      "Generating and sharing evidence to inform curriculum development, assessment, certification and continuous improvement in TVET.",
   },
 ];
 
@@ -55,16 +55,18 @@ export default function Home() {
 
         <div className="relative mx-auto max-w-7xl">
           <p className="font-bold uppercase tracking-[0.2em] text-orange-300">
-            African Forum for Research and Education in Health
+            TVET CDACC Research Department
           </p>
 
           <h1 className="mt-6 max-w-4xl text-4xl font-bold leading-tight md:text-6xl">
-            Advancing Health Through Education, Research and Collaboration
+            Advancing TVET Through Research, Innovation and Collaboration
           </h1>
 
           <p className="mt-6 max-w-2xl text-lg leading-8 text-blue-100">
-            Connecting people and institutions to strengthen health professions
-            education, research and healthcare systems across Africa.
+            TVET CDACC's Research Department advances evidence-informed
+            curriculum development, assessment and certification. We welcome
+            collaboration with researchers, educators, industry and partners
+            to support impactful research and innovation in TVET.
           </p>
 
           <div className="mt-9 flex flex-wrap gap-4">
@@ -91,13 +93,14 @@ export default function Home() {
           <div>
             <SectionHeading
               eyebrow="Welcome to TVET CDACC"
-              title="Working Together for Better Health in Africa"
-              description="TVET CDACC brings together people and institutions committed to improving health through education, research and collaboration."
+              title="Research for Quality TVET"
+              description="TVET CDACC's Research Department promotes evidence-informed curriculum development, assessment and certification for competency-based education and training."
             />
 
             <p className="leading-8 text-slate-600">
-              Discover programmes, events and opportunities to connect with a
-              wider community of health professionals and partners.
+              We collaborate with researchers, educators, industry and partners
+              to support research, innovation and knowledge-sharing across the
+              TVET sector.
             </p>
 
             <Link
@@ -110,8 +113,8 @@ export default function Home() {
 
           <div className="overflow-hidden rounded-3xl">
             <img
-              src="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d"
-              alt="Healthcare professionals working together"
+              src="https://images.unsplash.com/photo-1517245386807-bb43f82c33c4"
+              alt="Researchers and educators collaborating in a meeting"
               className="h-[380px] w-full object-cover"
             />
           </div>
