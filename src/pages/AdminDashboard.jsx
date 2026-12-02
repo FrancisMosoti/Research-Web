@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
+import { useDispatch } from "react-redux";
 import {
   FaDownload,
   FaEdit,
@@ -11,11 +12,17 @@ import {
 } from "react-icons/fa";
 import {
   deleteDemoAbstract,
-  demoAdminSessionKey,
   downloadDemoAbstract,
   getDemoAbstracts,
   updateDemoAbstract,
 } from "../utils/demoAbstracts";
+import {
+  authTokenStorageKey,
+  authUserEmailStorageKey,
+  authUserNameStorageKey,
+  clearAuthSession,
+} from "../utils/authSession";
+import { abstractApi, useLogoutMutation } from "../services/abstractApi";
 
 const editableFields = [
   ["title", "Abstract title"],
@@ -44,37 +51,64 @@ function getErrorMessage(error) {
   return error instanceof Error ? error.message : "An unexpected error occurred.";
 }
 
+function getApiErrorMessage(error) {
+  const { data, status } = error || {};
+
+  if (typeof data === "string") return data;
+  if (typeof data?.message === "string") return data.message;
+  if (typeof data?.detail === "string") return data.detail;
+  if (status === "FETCH_ERROR") return "Could not connect to the logout API.";
+
+  return `Logout request failed (${status || "unknown error"}).`;
+}
+
 export default function AdminDashboard() {
-  const [adminEmail] = useState(() =>
-    sessionStorage.getItem(demoAdminSessionKey),
+  const [authToken] = useState(() =>
+    sessionStorage.getItem(authTokenStorageKey),
   );
-  const [abstracts, setAbstracts] = useState([]);
-  const [isLoaded, setIsLoaded] = useState(false);
-  const [error, setError] = useState("");
+  const [adminEmail] = useState(() =>
+    sessionStorage.getItem(authUserEmailStorageKey),
+  );
+  const [adminName] = useState(() =>
+    sessionStorage.getItem(authUserNameStorageKey),
+  );
+  const [initialData] = useState(() => {
+    if (!authToken) return { abstracts: [], error: "" };
+
+    try {
+      return { abstracts: getDemoAbstracts(), error: "" };
+    } catch (loadError) {
+      return { abstracts: [], error: getErrorMessage(loadError) };
+    }
+  });
+  const [abstracts, setAbstracts] = useState(initialData.abstracts);
+  const [error, setError] = useState(initialData.error);
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState("");
   const [editForm, setEditForm] = useState({});
+  const [logout, { isLoading: isLoggingOut }] = useLogoutMutation();
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
-  useEffect(() => {
-    if (!adminEmail) return;
-
-    try {
-      setAbstracts(getDemoAbstracts());
-    } catch (loadError) {
-      setError(getErrorMessage(loadError));
-    } finally {
-      setIsLoaded(true);
-    }
-  }, [adminEmail]);
-
-  if (!adminEmail) {
+  if (!authToken) {
     return <Navigate to="/login" replace />;
   }
 
-  function handleLogout() {
-    sessionStorage.removeItem(demoAdminSessionKey);
-    navigate("/login", { replace: true });
+  async function handleLogout() {
+    let logoutError = "";
+
+    try {
+      await logout(authToken).unwrap();
+    } catch (error) {
+      logoutError = `Your local session was cleared, but server logout failed: ${getApiErrorMessage(error)}`;
+    }
+
+    clearAuthSession();
+    dispatch(abstractApi.util.resetApiState());
+    navigate("/login", {
+      replace: true,
+      state: logoutError ? { logoutError } : null,
+    });
   }
 
   function startEditing(abstract) {
@@ -143,14 +177,6 @@ export default function AdminDashboard() {
   const attachmentCount = abstracts.filter(
     (abstract) => abstract.fileName,
   ).length;
-
-  if (!isLoaded) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-brand-light px-6">
-        <p className="text-brand-blue">Loading demo abstracts...</p>
-      </main>
-    );
-  }
 
   return (
     <main className="min-h-screen bg-brand-light">
@@ -234,15 +260,17 @@ export default function AdminDashboard() {
                   Abstract Dashboard
                 </h1>
                 <p className="mt-1 text-sm text-slate-500">
-                  Signed in as {adminEmail}
+                  Signed in as {adminName || adminEmail}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleLogout}
+                disabled={isLoggingOut}
                 className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 font-semibold text-brand-blue transition hover:bg-brand-light"
               >
-                <FaSignOutAlt /> Log out
+                <FaSignOutAlt />
+                {isLoggingOut ? "Logging out..." : "Log out"}
               </button>
             </div>
           </section>

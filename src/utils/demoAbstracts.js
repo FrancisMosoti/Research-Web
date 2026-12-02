@@ -1,5 +1,3 @@
-export const demoAdminSessionKey = "tvetcdacc-demo-admin";
-
 const storageKey = "tvetcdacc-demo-abstracts";
 
 const sampleAbstracts = [

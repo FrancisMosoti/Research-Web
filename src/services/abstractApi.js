@@ -7,6 +7,22 @@ export const abstractApi = createApi({
       import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api",
   }),
   endpoints: (builder) => ({
+    login: builder.mutation({
+      query: (credentials) => ({
+        url: "/login",
+        method: "POST",
+        body: credentials,
+      }),
+    }),
+    logout: builder.mutation({
+      query: (token) => ({
+        url: "/logout",
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }),
+    }),
     submitAbstract: builder.mutation({
       query: (body) => ({
         url: "/abstract-submissions",
@@ -17,4 +33,8 @@ export const abstractApi = createApi({
   }),
 });
 
-export const { useSubmitAbstractMutation } = abstractApi;
+export const {
+  useLoginMutation,
+  useLogoutMutation,
+  useSubmitAbstractMutation,
+} = abstractApi;

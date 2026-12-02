@@ -1,17 +1,87 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { demoAdminSessionKey } from "../utils/demoAbstracts";
+import { useCallback, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import Toast from "../components/Toast";
+import { useLoginMutation } from "../services/abstractApi";
+import {
+  authTokenStorageKey,
+  authUserEmailStorageKey,
+  authUserNameStorageKey,
+  clearAuthSession,
+} from "../utils/authSession";
+
+function getLoginErrorMessage(error) {
+  const { data, status } = error || {};
+
+  if (typeof data === "string") return data;
+  if (typeof data?.message === "string") return data.message;
+  if (typeof data?.error === "string") return data.error;
+
+  if (data && typeof data === "object") {
+    return Object.entries(data)
+      .map(([field, messages]) => {
+        const detail = Array.isArray(messages)
+          ? messages.join(", ")
+          : String(messages);
+        return `${field}: ${detail}`;
+      })
+      .join(" ");
+  }
+
+  return status === "FETCH_ERROR"
+    ? "Could not connect to the login API."
+    : `Login failed (${status || "unknown error"}).`;
+}
 
 export default function Login() {
+  const location = useLocation();
   const [showPassword, setShowPassword] = useState(false);
+  const [toast, setToast] = useState(() =>
+    location.state?.logoutError
+      ? { type: "error", message: location.state.logoutError }
+      : null,
+  );
+  const [login, { isLoading }] = useLoginMutation();
   const navigate = useNavigate();
+  const dismissToast = useCallback(() => setToast(null), []);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
-    const email = String(formData.get("email"));
-    sessionStorage.setItem(demoAdminSessionKey, email);
-    navigate("/admin/dashboard");
+    setToast(null);
+
+    try {
+      const result = await login({
+        email: String(formData.get("email")),
+        password: String(formData.get("password")),
+      }).unwrap();
+
+      if (
+        typeof result?.token !== "string" ||
+        !result.token ||
+        !result.user ||
+        typeof result.user !== "object"
+      ) {
+        setToast({
+          type: "error",
+          message: "The login API returned an invalid response.",
+        });
+        return;
+      }
+
+      sessionStorage.setItem(authTokenStorageKey, result.token);
+      sessionStorage.setItem(
+        authUserEmailStorageKey,
+        result.user.email || "",
+      );
+      sessionStorage.setItem(authUserNameStorageKey, result.user.name || "");
+      navigate("/admin/dashboard");
+    } catch (loginError) {
+      clearAuthSession();
+      setToast({
+        type: "error",
+        message: getLoginErrorMessage(loginError),
+      });
+    }
   }
 
   return (
@@ -83,17 +153,20 @@ export default function Login() {
 
           <button
             type="submit"
-            className="mt-6 w-full rounded-lg bg-brand-orange px-6 py-3.5 text-lg font-semibold text-white transition hover:bg-orange-600"
+            disabled={isLoading}
+            className="mt-6 w-full rounded-lg bg-brand-orange px-6 py-3.5 text-lg font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-70"
           >
-            Log in
+            {isLoading ? "Signing in..." : "Log in"}
           </button>
-
         </form>
-        <p className="mt-4 max-w-md text-center text-xs text-slate-500">
-          Demo sign-in only: any valid email and password will open the
-          dashboard. This is not secure authentication.
-        </p>
       </section>
+      {toast && (
+        <Toast
+          type={toast.type}
+          message={toast.message}
+          onClose={dismissToast}
+        />
+      )}
     </main>
   );
 }
