@@ -1,15 +1,17 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { demoAdminSessionKey } from "../utils/demoAbstracts";
 
 export default function Login() {
-  const [message, setMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const navigate = useNavigate();
 
   function handleSubmit(event) {
     event.preventDefault();
-    setMessage(
-      "Login is not available yet because an authentication service has not been connected.",
-    );
+    const formData = new FormData(event.currentTarget);
+    const email = String(formData.get("email"));
+    sessionStorage.setItem(demoAdminSessionKey, email);
+    navigate("/admin/dashboard");
   }
 
   return (
@@ -86,15 +88,11 @@ export default function Login() {
             Log in
           </button>
 
-          {message && (
-            <p
-              role="status"
-              className="mt-4 rounded-lg bg-white p-3 text-sm leading-5 text-brand-blue"
-            >
-              {message}
-            </p>
-          )}
         </form>
+        <p className="mt-4 max-w-md text-center text-xs text-slate-500">
+          Demo sign-in only: any valid email and password will open the
+          dashboard. This is not secure authentication.
+        </p>
       </section>
     </main>
   );

@@ -11,16 +11,19 @@ import Abstracts from "./pages/Abstracts";
 import EventDetails from "./pages/EventDetails";
 import Login from "./pages/Login";
 import ForgotPassword from "./pages/ForgotPassword";
+import AdminDashboard from "./pages/AdminDashboard";
 import NotFound from "./pages/NotFound";
 
 export default function App() {
   const { pathname } = useLocation();
-  const isAccountPage =
-    pathname === "/login" || pathname === "/forgot-password";
+  const isStandalonePage =
+    pathname === "/login" ||
+    pathname === "/forgot-password" ||
+    pathname === "/admin/dashboard";
 
   return (
     <div className="flex min-h-screen flex-col">
-      {!isAccountPage && <Header />}
+      {!isStandalonePage && <Header />}
 
       <div className="flex-1">
         <Routes>
@@ -32,11 +35,12 @@ export default function App() {
           <Route path="/abstracts" element={<Abstracts />} />
           <Route path="/login" element={<Login />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/admin/dashboard" element={<AdminDashboard />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </div>
 
-      {!isAccountPage && <Footer />}
+      {!isStandalonePage && <Footer />}
     </div>
   );
 }

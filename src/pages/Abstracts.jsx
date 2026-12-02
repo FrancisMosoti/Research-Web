@@ -1,38 +1,114 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FaCheckCircle, FaFileAlt, FaUpload } from "react-icons/fa";
 import PageHero from "../components/PageHero";
 import SectionHeading from "../components/SectionHeading";
+import Toast from "../components/Toast";
+import { useSubmitAbstractMutation } from "../services/abstractApi";
+
+function getSubmissionErrorMessage(error) {
+  const { data, status } = error || {};
+
+  if (typeof data === "string") {
+    return data;
+  }
+
+  if (data && typeof data === "object") {
+    if (typeof data.message === "string") return data.message;
+    if (typeof data.detail === "string") return data.detail;
+
+    return Object.entries(data)
+      .map(([field, messages]) => {
+        const detail = Array.isArray(messages)
+          ? messages.join(", ")
+          : String(messages);
+        return `${field}: ${detail}`;
+      })
+      .join(" ");
+  }
+
+  return status === "FETCH_ERROR"
+    ? "Could not connect to the submission API."
+    : `Submission failed (${status || "unknown error"}).`;
+}
+
+const emptyForm = {
+  title: "",
+  author: "",
+  email: "",
+  phone: "",
+  institution: "",
+  city: "",
+  country: "",
+  coAuthors: "",
+  category: "",
+  summary: "",
+};
 
 export default function Abstracts() {
-  const [form, setForm] = useState({
-    title: "",
-    author: "",
-    email: "",
-    phone: "",
-    institution: "",
-    city: "",
-    country: "",
-    coAuthors: "",
-    category: "",
-    summary: "",
-  });
-
+  const [form, setForm] = useState(emptyForm);
   const [file, setFile] = useState(null);
-  const [message, setMessage] = useState("");
+  const [toast, setToast] = useState(null);
+  const formElementRef = useRef(null);
+  const [
+    submitAbstract,
+    { isLoading, isError, error, isSuccess, data, reset },
+  ] = useSubmitAbstractMutation();
+  const dismissToast = useCallback(() => setToast(null), []);
+
+  useEffect(() => {
+    if (!isSuccess) return;
+
+    setForm(emptyForm);
+    setFile(null);
+    formElementRef.current?.reset();
+
+    const warnings = Array.isArray(data?.warnings)
+      ? data.warnings.join(" ")
+      : typeof data?.warning === "string"
+        ? data.warning
+        : "";
+    const responseMessage =
+      typeof data?.message === "string" ? data.message : "";
+    setToast(
+      warnings
+        ? { type: "warning", message: warnings }
+        : {
+            type: "success",
+            message: responseMessage || "Your abstract was submitted successfully.",
+          },
+    );
+  }, [data, isSuccess]);
+
+  useEffect(() => {
+    if (!isError) return;
+    setToast({ type: "error", message: getSubmissionErrorMessage(error) });
+  }, [error, isError]);
 
   function updateField(event) {
     setForm({
       ...form,
       [event.target.name]: event.target.value,
     });
+    reset();
   }
 
   function handleSubmit(event) {
     event.preventDefault();
+    setToast(null);
 
-    setMessage(
-      "Your form is ready for submission. Connect this form to your backend to receive and store abstracts.",
-    );
+    const formData = new FormData();
+    formData.append("abstract_name", form.title);
+    formData.append("author_name", form.author);
+    formData.append("author_email", form.email);
+    formData.append("author_phone", form.phone);
+    formData.append("author_country", form.country);
+    formData.append("abstract_summary", form.summary);
+    formData.append("institution", form.institution);
+    formData.append("city", form.city);
+    formData.append("category", form.category);
+    if (file) formData.append("document", file, file.name);
+
+    submitAbstract(formData);
   }
 
   return (
@@ -67,6 +143,7 @@ export default function Abstracts() {
           </div>
 
           <form
+            ref={formElementRef}
             onSubmit={handleSubmit}
             className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm md:p-9"
           >
@@ -234,11 +311,13 @@ export default function Abstracts() {
 
                   <input
                     type="file"
+                    name="document"
                     accept=".pdf,.doc,.docx"
                     className="sr-only"
-                    onChange={(event) =>
-                      setFile(event.target.files?.[0] || null)
-                    }
+                    onChange={(event) => {
+                      setFile(event.target.files?.[0] || null);
+                      reset();
+                    }}
                   />
                 </label>
 
@@ -252,22 +331,23 @@ export default function Abstracts() {
 
             <button
               type="submit"
+              disabled={isLoading}
               className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-orange px-6 py-4 font-bold text-white transition hover:bg-orange-600"
             >
-              Submit Abstract <FaCheckCircle size={18} />
+              {isLoading ? "Submitting..." : "Submit Abstract"}
+              {!isLoading && <FaCheckCircle size={18} />}
             </button>
 
-            {message && (
-              <p
-                role="status"
-                className="mt-4 rounded-xl bg-orange-50 p-4 text-sm leading-6 text-brand-blue"
-              >
-                {message}
-              </p>
-            )}
           </form>
         </div>
       </section>
+      {toast && (
+        <Toast
+          type={toast.type}
+          message={toast.message}
+          onClose={dismissToast}
+        />
+      )}
     </main>
   );
 }
