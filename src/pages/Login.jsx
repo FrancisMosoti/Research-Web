@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Toast from "../components/Toast";
 import { useLoginMutation } from "../services/abstractApi";
@@ -133,11 +134,11 @@ export default function Login() {
               />
               <button
                 type="button"
-                onClick={() => setShowPassword(!showPassword)}
+                onClick={() => setShowPassword((isVisible) => !isVisible)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-800 underline"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-xl text-slate-800"
               >
-                {showPassword ? "Hide" : "Show"}
+                {showPassword ? <FaEyeSlash aria-hidden="true" /> : <FaEye aria-hidden="true" />}
               </button>
             </div>
           </div>

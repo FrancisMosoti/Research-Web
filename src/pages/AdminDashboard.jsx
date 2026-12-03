@@ -11,55 +11,78 @@ import {
   FaTrash,
 } from "react-icons/fa";
 import {
-  deleteDemoAbstract,
-  downloadDemoAbstract,
-  getDemoAbstracts,
-  updateDemoAbstract,
-} from "../utils/demoAbstracts";
-import {
   authTokenStorageKey,
   authUserEmailStorageKey,
   authUserNameStorageKey,
   clearAuthSession,
 } from "../utils/authSession";
-import { abstractApi, useLogoutMutation } from "../services/abstractApi";
+import {
+  abstractApi,
+  useDeleteAbstractSubmissionMutation,
+  useGetAbstractSubmissionsQuery,
+  useLogoutMutation,
+  useUpdateAbstractStatusMutation,
+} from "../services/abstractApi";
 
-const editableFields = [
-  ["title", "Abstract title"],
-  ["author", "Lead author"],
-  ["email", "Author email"],
-  ["phone", "Author phone"],
-  ["institution", "Institution"],
-  ["city", "City"],
-  ["country", "Country"],
-];
+const apiBaseUrl =
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api";
 
-const categories = [
-  "Curriculum Development",
-  "Innovation and Digital Transformation",
-  "Evidence-Based Research and Quality Assurance",
-  "Inclusive TVET and Entrepreneurship",
-  "Cross-Cutting Themes",
-  "Research",
-  "Education",
-  "Innovation",
-  "Health Systems",
-  "Other",
-];
-
-function getErrorMessage(error) {
-  return error instanceof Error ? error.message : "An unexpected error occurred.";
-}
-
-function getApiErrorMessage(error) {
+function getApiErrorMessage(error, action = "Request") {
   const { data, status } = error || {};
 
   if (typeof data === "string") return data;
   if (typeof data?.message === "string") return data.message;
   if (typeof data?.detail === "string") return data.detail;
-  if (status === "FETCH_ERROR") return "Could not connect to the logout API.";
+  if (status === "FETCH_ERROR") return "Could not connect to the server.";
 
-  return `Logout request failed (${status || "unknown error"}).`;
+  return `${action} failed (${status || "unknown error"}).`;
+}
+
+function mapAbstractSubmission(submission) {
+  const documentPath =
+    typeof submission.document_path === "string"
+      ? submission.document_path
+      : "";
+
+  return {
+    id: submission.id,
+    title: submission.abstract_name || "",
+    author: submission.author_name || "",
+    email: submission.author_email || "",
+    phone: submission.author_phone || "",
+    institution: submission.institution || "",
+    city: submission.city || "",
+    country: submission.author_country || submission.country || "",
+    category: submission.category || "",
+    summary: submission.abstract_summary || "",
+    documentPath,
+    fileName: documentPath.split("/").pop() || "",
+    submittedAt: submission.created_at || "",
+    status: String(submission.status || ""),
+  };
+}
+
+function getStatusLabel(status) {
+  if (status === "pending") return "Pending";
+  if (status === "approved") return "Approved";
+  if (status === "rejected") return "Rejected";
+  return status.replace(/_/g, " ") || "Unknown";
+}
+
+function getDocumentUrl(documentPath) {
+  if (/^https?:\/\//i.test(documentPath)) return documentPath;
+
+  const normalizedPath = documentPath.replace(/^\/+/, "");
+  const storagePath = normalizedPath.startsWith("storage/")
+    ? normalizedPath
+    : `storage/${
+        normalizedPath.startsWith("abstracts/")
+          ? normalizedPath
+          : `abstracts/${normalizedPath}`
+      }`;
+  const apiUrl = new URL(apiBaseUrl, window.location.origin);
+
+  return new URL(storagePath, `${apiUrl.origin}/`).toString();
 }
 
 export default function AdminDashboard() {
@@ -72,26 +95,40 @@ export default function AdminDashboard() {
   const [adminName] = useState(() =>
     sessionStorage.getItem(authUserNameStorageKey),
   );
-  const [initialData] = useState(() => {
-    if (!authToken) return { abstracts: [], error: "" };
-
-    try {
-      return { abstracts: getDemoAbstracts(), error: "" };
-    } catch (loadError) {
-      return { abstracts: [], error: getErrorMessage(loadError) };
-    }
-  });
-  const [abstracts, setAbstracts] = useState(initialData.abstracts);
-  const [error, setError] = useState(initialData.error);
+  const {
+    data: submissions = [],
+    isLoading: isLoadingSubmissions,
+    isError: hasSubmissionError,
+    error: submissionError,
+  } = useGetAbstractSubmissionsQuery(authToken, { skip: !authToken });
+  const [updateAbstractStatus, { isLoading: isUpdatingStatus }] =
+    useUpdateAbstractStatusMutation();
+  const [deleteAbstractSubmission, { isLoading: isDeletingSubmission }] =
+    useDeleteAbstractSubmissionMutation();
+  const [actionError, setActionError] = useState("");
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState("");
   const [editForm, setEditForm] = useState({});
   const [logout, { isLoading: isLoggingOut }] = useLogoutMutation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const abstracts = submissions.map(mapAbstractSubmission);
+  const error =
+    actionError ||
+    (hasSubmissionError
+      ? getApiErrorMessage(submissionError, "Loading abstracts")
+      : "");
 
   if (!authToken) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (isLoadingSubmissions) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-brand-light px-6">
+        <p className="text-brand-blue">Loading abstracts...</p>
+      </main>
+    );
   }
 
   async function handleLogout() {
@@ -100,7 +137,7 @@ export default function AdminDashboard() {
     try {
       await logout(authToken).unwrap();
     } catch (error) {
-      logoutError = `Your local session was cleared, but server logout failed: ${getApiErrorMessage(error)}`;
+      logoutError = `Your local session was cleared, but server logout failed: ${getApiErrorMessage(error, "Logout")}`;
     }
 
     clearAuthSession();
@@ -113,8 +150,8 @@ export default function AdminDashboard() {
 
   function startEditing(abstract) {
     setEditingId(abstract.id);
-    setEditForm({ ...abstract });
-    setError("");
+    setEditForm({ id: abstract.id, status: abstract.status });
+    setActionError("");
   }
 
   function updateEditField(event) {
@@ -124,38 +161,36 @@ export default function AdminDashboard() {
     });
   }
 
-  function handleEditSubmit(event) {
+  async function handleEditSubmit(event) {
     event.preventDefault();
-    const { id, ...changes } = editForm;
+    setActionError("");
 
     try {
-      setAbstracts(updateDemoAbstract(id, changes));
+      await updateAbstractStatus({
+        id: editForm.id,
+        status: editForm.status,
+        token: authToken,
+      }).unwrap();
       setEditingId("");
-      setError("");
-    } catch (saveError) {
-      setError(getErrorMessage(saveError));
+    } catch (updateError) {
+      setActionError(getApiErrorMessage(updateError, "Updating status"));
     }
   }
 
-  function handleDelete(abstract) {
-    if (!window.confirm(`Delete "${abstract.title}" from the demo dashboard?`)) {
+  async function handleDelete(abstract) {
+    if (!window.confirm(`Permanently delete "${abstract.title}"?`)) {
       return;
     }
 
-    try {
-      setAbstracts(deleteDemoAbstract(abstract.id));
-      setError("");
-    } catch (deleteError) {
-      setError(getErrorMessage(deleteError));
-    }
-  }
+    setActionError("");
 
-  function handleDownload(abstract) {
     try {
-      downloadDemoAbstract(abstract);
-      setError("");
-    } catch (downloadError) {
-      setError(getErrorMessage(downloadError));
+      await deleteAbstractSubmission({
+        id: abstract.id,
+        token: authToken,
+      }).unwrap();
+    } catch (deleteError) {
+      setActionError(getApiErrorMessage(deleteError, "Deleting abstract"));
     }
   }
 
@@ -172,10 +207,10 @@ export default function AdminDashboard() {
       .includes(normalizedSearch),
   );
   const pendingCount = abstracts.filter(
-    (abstract) => abstract.status === "Pending review",
+    (abstract) => abstract.status.toLowerCase() === "pending",
   ).length;
   const attachmentCount = abstracts.filter(
-    (abstract) => abstract.fileName,
+    (abstract) => abstract.documentPath,
   ).length;
 
   return (
@@ -218,7 +253,7 @@ export default function AdminDashboard() {
           </nav>
 
           <p className="mt-auto border-t border-white/15 pt-5 text-xs text-blue-200">
-            Demo admin workspace
+            Admin workspace
           </p>
         </aside>
 
@@ -279,9 +314,9 @@ export default function AdminDashboard() {
             <div className="mx-auto max-w-7xl">
               <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                 <p className="max-w-3xl text-sm leading-6 text-slate-600">
-                  Demo mode: records and changes are stored in this browser.
-                  Downloaded documents are generated from the record details;
-                  uploaded files are not retained until a backend is connected.
+                  Abstracts are loaded from the submissions API. You can update
+                  their review status, delete submissions, and download uploaded
+                  documents.
                 </p>
                 <Link
                   to="/abstracts"
@@ -383,19 +418,19 @@ export default function AdminDashboard() {
                         </td>
                         <td className="px-5 py-4">
                           <span className="inline-flex rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-brand-orange">
-                            {abstract.status}
+                            {getStatusLabel(abstract.status)}
                           </span>
                         </td>
                         <td className="px-5 py-4">
-                          {abstract.fileName ? (
-                            <button
-                              type="button"
-                              onClick={() => handleDownload(abstract)}
+                          {abstract.documentPath ? (
+                            <a
+                              href={getDocumentUrl(abstract.documentPath)}
+                              download={abstract.fileName}
                               className="inline-flex items-center gap-2 font-semibold text-brand-blue hover:text-brand-orange"
                             >
                               <FaDownload />
                               Download
-                            </button>
+                            </a>
                           ) : (
                             <span className="text-slate-400">No file</span>
                           )}
@@ -410,16 +445,17 @@ export default function AdminDashboard() {
                             <button
                               type="button"
                               onClick={() => startEditing(abstract)}
-                              aria-label={`Edit ${abstract.title}`}
+                              aria-label={`Update status for ${abstract.title}`}
                               className="inline-flex items-center gap-1 font-semibold text-brand-blue hover:text-brand-orange"
                             >
-                              <FaEdit /> Edit
+                              <FaEdit /> Status
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDelete(abstract)}
+                              disabled={isDeletingSubmission}
                               aria-label={`Delete ${abstract.title}`}
-                              className="inline-flex items-center gap-1 font-semibold text-red-600 hover:text-red-800"
+                              className="inline-flex items-center gap-1 font-semibold text-red-600 hover:text-red-800 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               <FaTrash /> Delete
                             </button>
@@ -433,7 +469,9 @@ export default function AdminDashboard() {
                           colSpan={7}
                           className="px-5 py-12 text-center text-slate-500"
                         >
-                          No abstracts match your search.
+                          {search.trim()
+                            ? "No abstracts match your search."
+                            : "No abstracts have been submitted yet."}
                         </td>
                       </tr>
                     )}
@@ -458,10 +496,10 @@ export default function AdminDashboard() {
                   id="edit-abstract-heading"
                   className="text-2xl font-bold text-brand-blue"
                 >
-                  Edit abstract
+                  Update review status
                 </h2>
                 <p className="mt-1 text-sm text-slate-500">
-                  Changes are saved in this browser's demo data.
+                  Select one of the statuses supported by the submissions API.
                 </p>
               </div>
               <button
@@ -474,75 +512,39 @@ export default function AdminDashboard() {
               </button>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              {editableFields.map(([name, label]) => (
-                <label
-                  key={name}
-                  className={
-                    name === "title" ? "sm:col-span-2" : "flex flex-col gap-2"
-                  }
-                >
-                  <span className="text-sm font-semibold text-slate-700">
-                    {label}
-                  </span>
-                  <input
-                    required
-                    name={name}
-                    value={editForm[name] || ""}
-                    onChange={updateEditField}
-                    type={name === "email" ? "email" : "text"}
-                    className="w-full rounded-lg border border-slate-200 px-4 py-3 outline-none focus:border-brand-secondary"
-                  />
-                </label>
-              ))}
+            {actionError && (
+              <p
+                role="alert"
+                className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+              >
+                {actionError}
+              </p>
+            )}
 
-              <label className="flex flex-col gap-2">
-                <span className="text-sm font-semibold text-slate-700">
-                  Category
-                </span>
-                <select
-                  name="category"
-                  value={editForm.category || ""}
-                  onChange={updateEditField}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-4 py-3 outline-none focus:border-brand-secondary"
-                >
-                  {categories.map((category) => (
-                    <option key={category} value={category}>
-                      {category}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
+            <div className="grid gap-4">
               <label className="flex flex-col gap-2">
                 <span className="text-sm font-semibold text-slate-700">
                   Review status
                 </span>
                 <select
+                  required
                   name="status"
-                  value={editForm.status || "Pending review"}
+                  value={editForm.status}
                   onChange={updateEditField}
                   className="w-full rounded-lg border border-slate-200 bg-white px-4 py-3 outline-none focus:border-brand-secondary"
                 >
-                  <option>Pending review</option>
-                  <option>Under review</option>
-                  <option>Accepted</option>
-                  <option>Declined</option>
+                  {editForm.status &&
+                    !["pending", "approved", "rejected"].includes(
+                      editForm.status,
+                    ) && (
+                      <option value={editForm.status}>
+                        {getStatusLabel(editForm.status)}
+                      </option>
+                    )}
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
                 </select>
-              </label>
-
-              <label className="flex flex-col gap-2 sm:col-span-2">
-                <span className="text-sm font-semibold text-slate-700">
-                  Abstract summary
-                </span>
-                <textarea
-                  required
-                  rows={5}
-                  name="summary"
-                  value={editForm.summary || ""}
-                  onChange={updateEditField}
-                  className="w-full resize-y rounded-lg border border-slate-200 px-4 py-3 outline-none focus:border-brand-secondary"
-                />
               </label>
             </div>
 
@@ -556,9 +558,10 @@ export default function AdminDashboard() {
               </button>
               <button
                 type="submit"
-                className="rounded-lg bg-brand-orange px-5 py-3 font-bold text-white hover:bg-orange-600"
+                disabled={isUpdatingStatus}
+                className="rounded-lg bg-brand-orange px-5 py-3 font-bold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Save changes
+                {isUpdatingStatus ? "Updating..." : "Update status"}
               </button>
             </div>
           </form>
