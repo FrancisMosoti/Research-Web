@@ -11,6 +11,7 @@ import Abstracts from "./pages/Abstracts";
 import EventDetails from "./pages/EventDetails";
 import Login from "./pages/Login";
 import ForgotPassword from "./pages/ForgotPassword";
+import AcceptInvitation from "./pages/AcceptInvitation";
 import AdminDashboard from "./pages/AdminDashboard";
 import NotFound from "./pages/NotFound";
 
@@ -19,7 +20,8 @@ export default function App() {
   const isStandalonePage =
     pathname === "/login" ||
     pathname === "/forgot-password" ||
-    pathname === "/admin/dashboard";
+    pathname.startsWith("/invite/accept/") ||
+    pathname.startsWith("/admin/");
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -35,7 +37,14 @@ export default function App() {
           <Route path="/abstracts" element={<Abstracts />} />
           <Route path="/login" element={<Login />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route
+            path="/invite/accept/:token"
+            element={<AcceptInvitation />}
+          />
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
+          <Route path="/admin/users" element={<AdminDashboard />} />
+          <Route path="/admin/abstracts" element={<AdminDashboard />} />
+          <Route path="/admin/invitations" element={<AdminDashboard />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </div>

@@ -1,14 +1,15 @@
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import {
   FaDownload,
+  FaEnvelope,
   FaEdit,
   FaFileAlt,
-  FaPlus,
   FaSignOutAlt,
   FaTachometerAlt,
   FaTrash,
+  FaUsers,
 } from "react-icons/fa";
 import {
   authTokenStorageKey,
@@ -20,7 +21,11 @@ import {
   abstractApi,
   useDeleteAbstractSubmissionMutation,
   useGetAbstractSubmissionsQuery,
+  useGetInvitationsQuery,
+  useGetUsersQuery,
+  useInviteUserMutation,
   useLogoutMutation,
+  useResendInvitationMutation,
   useUpdateAbstractStatusMutation,
 } from "../services/abstractApi";
 
@@ -86,6 +91,12 @@ function getDocumentUrl(documentPath) {
 }
 
 export default function AdminDashboard() {
+  const { pathname } = useLocation();
+  const isUsersPage = pathname === "/admin/users";
+  const isAbstractsPage = pathname === "/admin/abstracts";
+  const isInvitationsPage = pathname === "/admin/invitations";
+  const isDashboardPage =
+    !isUsersPage && !isAbstractsPage && !isInvitationsPage;
   const [authToken] = useState(() =>
     sessionStorage.getItem(authTokenStorageKey),
   );
@@ -100,12 +111,37 @@ export default function AdminDashboard() {
     isLoading: isLoadingSubmissions,
     isError: hasSubmissionError,
     error: submissionError,
-  } = useGetAbstractSubmissionsQuery(authToken, { skip: !authToken });
+  } = useGetAbstractSubmissionsQuery(authToken, {
+    skip: !authToken || isUsersPage || isInvitationsPage,
+  });
+  const {
+    data: users = [],
+    isLoading: isLoadingUsers,
+    isError: hasUsersError,
+    error: usersError,
+  } = useGetUsersQuery(authToken, {
+    skip: !authToken || !isUsersPage,
+  });
+  const {
+    data: invitations = [],
+    isLoading: isLoadingInvitations,
+    isError: hasInvitationsError,
+    error: invitationsError,
+  } = useGetInvitationsQuery(authToken, {
+    skip: !authToken || !isInvitationsPage,
+  });
+  const [inviteUser, { isLoading: isInvitingUser }] = useInviteUserMutation();
+  const [resendInvitation, { isLoading: isResendingInvitation }] =
+    useResendInvitationMutation();
   const [updateAbstractStatus, { isLoading: isUpdatingStatus }] =
     useUpdateAbstractStatusMutation();
   const [deleteAbstractSubmission, { isLoading: isDeletingSubmission }] =
     useDeleteAbstractSubmissionMutation();
   const [actionError, setActionError] = useState("");
+  const [inviteFeedback, setInviteFeedback] = useState(null);
+  const [resendFeedback, setResendFeedback] = useState(null);
+  const [resendingEmail, setResendingEmail] = useState("");
+  const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState("");
   const [editForm, setEditForm] = useState({});
@@ -123,10 +159,12 @@ export default function AdminDashboard() {
     return <Navigate to="/login" replace />;
   }
 
-  if (isLoadingSubmissions) {
+  if (isLoadingSubmissions && !isUsersPage && !isInvitationsPage) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-brand-light px-6">
-        <p className="text-brand-blue">Loading abstracts...</p>
+        <p className="text-brand-blue">
+          {isDashboardPage ? "Loading dashboard..." : "Loading abstracts..."}
+        </p>
       </main>
     );
   }
@@ -194,6 +232,65 @@ export default function AdminDashboard() {
     }
   }
 
+  async function handleInviteSubmit(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const name = String(formData.get("name"));
+    const email = String(formData.get("email"));
+    setInviteFeedback(null);
+
+    try {
+      const result = await inviteUser({
+        name,
+        email,
+        token: authToken,
+      }).unwrap();
+
+      setInviteFeedback({
+        type: "success",
+        message:
+          typeof result?.message === "string"
+            ? result.message
+            : `Invitation sent to ${email}.`,
+      });
+      setIsInviteModalOpen(false);
+      form.reset();
+    } catch (inviteError) {
+      setInviteFeedback({
+        type: "error",
+        message: getApiErrorMessage(inviteError, "Inviting user"),
+      });
+    }
+  }
+
+  async function handleResendInvitation(email) {
+    setResendFeedback(null);
+    setResendingEmail(email);
+
+    try {
+      const result = await resendInvitation({
+        email,
+        token: authToken,
+      }).unwrap();
+
+      setResendFeedback({
+        type: "success",
+        message:
+          typeof result?.message === "string"
+            ? result.message
+            : `Invitation resent to ${email}.`,
+      });
+    } catch (resendError) {
+      setResendFeedback({
+        type: "error",
+        message: getApiErrorMessage(resendError, "Resending invitation"),
+      });
+    } finally {
+      setResendingEmail("");
+    }
+  }
+
   const normalizedSearch = search.trim().toLowerCase();
   const filteredAbstracts = abstracts.filter((abstract) =>
     [
@@ -216,83 +313,93 @@ export default function AdminDashboard() {
   return (
     <main className="min-h-screen bg-brand-light">
       <div className="flex min-h-screen">
-        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-brand-blue px-5 py-7 text-white lg:flex">
-          <Link to="/" className="flex justify-center">
+        <aside className="sticky top-0 flex h-screen w-16 shrink-0 flex-col bg-brand-blue px-2 py-4 text-white sm:w-56 sm:px-4 sm:py-7 lg:w-64 lg:px-5">
+          <Link to="/" aria-label="TVET CDACC home" className="flex justify-center">
             <img
               src="/images/tvetcdacc.png"
               alt="TVET CDACC home"
-              className="h-14 w-auto object-contain"
+              className="h-8 w-10 object-contain sm:h-14 sm:w-auto"
             />
           </Link>
 
-          <p className="mt-8 border-t border-white/15 pt-6 text-xs font-bold uppercase tracking-[0.18em] text-blue-200">
+          <p className="mt-8 hidden border-t border-white/15 pt-6 text-xs font-bold uppercase tracking-[0.18em] text-blue-200 sm:block">
             Admin workspace
           </p>
           <nav aria-label="Admin navigation" className="mt-4 space-y-2">
-            <a
-              href="#dashboard-overview"
-              className="flex items-center gap-3 rounded-lg bg-white/10 px-4 py-3 font-semibold text-white"
+            <Link
+              to="/admin/dashboard"
+              aria-current={isDashboardPage ? "page" : undefined}
+              aria-label="Dashboard"
+              className={`flex items-center justify-center gap-3 rounded-lg px-2 py-3 font-semibold transition sm:justify-start sm:px-4 ${
+                isDashboardPage
+                  ? "bg-white/10 text-white"
+                  : "text-blue-100 hover:bg-white/10 hover:text-white"
+              }`}
             >
               <FaTachometerAlt />
-              Dashboard
-            </a>
-            <a
-              href="#submissions"
-              className="flex items-center gap-3 rounded-lg px-4 py-3 font-semibold text-blue-100 transition hover:bg-white/10 hover:text-white"
+              <span className="hidden sm:inline">Dashboard</span>
+            </Link>
+            <Link
+              to="/admin/abstracts"
+              aria-current={isAbstractsPage ? "page" : undefined}
+              aria-label="Abstract submissions"
+              className={`flex items-center justify-center gap-3 rounded-lg px-2 py-3 font-semibold transition sm:justify-start sm:px-4 ${
+                isAbstractsPage
+                  ? "bg-white/10 text-white"
+                  : "text-blue-100 hover:bg-white/10 hover:text-white"
+              }`}
             >
               <FaFileAlt />
-              Abstract submissions
-            </a>
+              <span className="hidden sm:inline">Abstract submissions</span>
+            </Link>
             <Link
-              to="/abstracts"
-              className="flex items-center gap-3 rounded-lg px-4 py-3 font-semibold text-blue-100 transition hover:bg-white/10 hover:text-white"
+              to="/admin/users"
+              aria-current={isUsersPage ? "page" : undefined}
+              aria-label="Manage users"
+              className={`flex items-center justify-center gap-3 rounded-lg px-2 py-3 font-semibold transition sm:justify-start sm:px-4 ${
+                isUsersPage
+                  ? "bg-white/10 text-white"
+                  : "text-blue-100 hover:bg-white/10 hover:text-white"
+              }`}
             >
-              <FaPlus />
-              Add submission
+              <FaUsers />
+              <span className="hidden sm:inline">Manage users</span>
+            </Link>
+            <Link
+              to="/admin/invitations"
+              aria-current={isInvitationsPage ? "page" : undefined}
+              aria-label="Invitations"
+              className={`flex items-center justify-center gap-3 rounded-lg px-2 py-3 font-semibold transition sm:justify-start sm:px-4 ${
+                isInvitationsPage
+                  ? "bg-white/10 text-white"
+                  : "text-blue-100 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <FaEnvelope />
+              <span className="hidden sm:inline">Invitations</span>
             </Link>
           </nav>
 
-          <p className="mt-auto border-t border-white/15 pt-5 text-xs text-blue-200">
+          <p className="mt-auto hidden border-t border-white/15 pt-5 text-xs text-blue-200 sm:block">
             Admin workspace
           </p>
         </aside>
 
         <div className="min-w-0 flex-1">
-          <nav
-            aria-label="Admin navigation"
-            className="flex gap-2 overflow-x-auto bg-brand-blue px-4 py-3 text-sm font-semibold text-white lg:hidden"
-          >
-            <a
-              href="#dashboard-overview"
-              className="whitespace-nowrap rounded-lg bg-white/10 px-3 py-2"
-            >
-              Dashboard
-            </a>
-            <a
-              href="#submissions"
-              className="whitespace-nowrap rounded-lg px-3 py-2 hover:bg-white/10"
-            >
-              Abstract submissions
-            </a>
-            <Link
-              to="/abstracts"
-              className="whitespace-nowrap rounded-lg px-3 py-2 hover:bg-white/10"
-            >
-              Add submission
-            </Link>
-          </nav>
-
-          <section
-            id="dashboard-overview"
-            className="border-b border-slate-200 bg-white px-6 py-6"
-          >
+          <section className="border-b border-slate-200 bg-white px-6 py-6">
             <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-bold uppercase tracking-widest text-brand-orange">
                   TVET CDACC
                 </p>
                 <h1 className="mt-1 text-2xl font-bold text-brand-blue md:text-3xl">
-                  Abstract Dashboard
+                  {isUsersPage
+                    ? "Manage Users"
+                    : isAbstractsPage
+                      ? "Abstract Submissions"
+                      : isInvitationsPage
+                        ? "Invitations"
+                        : "Admin Dashboard"}
                 </h1>
                 <p className="mt-1 text-sm text-slate-500">
                   Signed in as {adminName || adminEmail}
@@ -310,6 +417,229 @@ export default function AdminDashboard() {
             </div>
           </section>
 
+          {isDashboardPage && (
+            <section id="dashboard-overview" className="px-6 py-8">
+              <div className="mx-auto max-w-7xl">
+                <h2 className="mb-5 text-xl font-bold text-brand-blue">
+                  Overview
+                </h2>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="rounded-xl bg-white p-5 shadow-sm">
+                    <p className="text-sm text-slate-500">Total abstracts</p>
+                    <p className="mt-1 text-3xl font-bold text-brand-blue">
+                      {abstracts.length}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-white p-5 shadow-sm">
+                    <p className="text-sm text-slate-500">Pending review</p>
+                    <p className="mt-1 text-3xl font-bold text-brand-blue">
+                      {pendingCount}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-white p-5 shadow-sm">
+                    <p className="text-sm text-slate-500">With attachments</p>
+                    <p className="mt-1 text-3xl font-bold text-brand-blue">
+                      {attachmentCount}
+                    </p>
+                  </div>
+                </div>
+                {error && (
+                  <p
+                    role="alert"
+                    className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+                  >
+                    {error}
+                  </p>
+                )}
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <Link
+                    to="/admin/abstracts"
+                    className="rounded-lg bg-brand-blue px-4 py-2 font-semibold text-white transition hover:bg-blue-900"
+                  >
+                    View abstracts
+                  </Link>
+                  <Link
+                    to="/admin/users"
+                    className="rounded-lg border border-slate-200 px-4 py-2 font-semibold text-brand-blue transition hover:bg-white"
+                  >
+                    Manage users
+                  </Link>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {isUsersPage && (
+          <section id="users" className="px-6 py-8">
+            <div className="mx-auto max-w-7xl">
+              <h2 className="mb-5 text-xl font-bold text-brand-blue">
+                All users
+              </h2>
+              <div className="overflow-x-auto rounded-xl bg-white shadow-sm">
+                  {isLoadingUsers ? (
+                    <p className="px-5 py-6 text-sm text-slate-500">
+                      Loading users...
+                    </p>
+                  ) : hasUsersError ? (
+                    <p
+                      role="alert"
+                      className="m-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+                    >
+                      {getApiErrorMessage(usersError, "Loading users")}
+                    </p>
+                  ) : users.length === 0 ? (
+                    <p className="px-5 py-6 text-sm text-slate-500">
+                      No users found.
+                    </p>
+                  ) : (
+                    <table className="w-full min-w-[360px] text-left text-sm">
+                      <thead className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-500">
+                        <tr>
+                          <th className="px-5 py-3">Name</th>
+                          <th className="px-5 py-3">Email</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {users.map((user, index) => (
+                          <tr key={user.id || user.email || index}>
+                            <td className="px-5 py-4 font-medium text-slate-700">
+                              {user.name || "—"}
+                            </td>
+                            <td className="px-5 py-4 text-slate-600">
+                              {user.email || "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+              </div>
+            </div>
+          </section>
+          )}
+
+          {isInvitationsPage && (
+            <section id="invitations" className="px-6 py-8">
+              <div className="mx-auto max-w-7xl">
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+                  <h2 className="text-xl font-bold text-brand-blue">
+                    Sent invitations
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInviteFeedback(null);
+                      setIsInviteModalOpen(true);
+                    }}
+                    className="rounded-lg bg-brand-orange px-4 py-2 font-bold text-white transition hover:bg-orange-600"
+                  >
+                    Invite user
+                  </button>
+                </div>
+                {inviteFeedback?.type === "success" && (
+                  <p
+                    role="status"
+                    className="mb-5 rounded-lg bg-green-50 p-3 text-sm text-green-800"
+                  >
+                    {inviteFeedback.message}
+                  </p>
+                )}
+                {resendFeedback && (
+                  <p
+                    role={resendFeedback.type === "error" ? "alert" : "status"}
+                    className={`mb-5 rounded-lg p-3 text-sm ${
+                      resendFeedback.type === "error"
+                        ? "bg-red-50 text-red-800"
+                        : "bg-green-50 text-green-800"
+                    }`}
+                  >
+                    {resendFeedback.message}
+                  </p>
+                )}
+                <div className="overflow-x-auto rounded-xl bg-white shadow-sm">
+                  {isLoadingInvitations ? (
+                    <p className="px-5 py-6 text-sm text-slate-500">
+                      Loading invitations...
+                    </p>
+                  ) : hasInvitationsError ? (
+                    <p
+                      role="alert"
+                      className="m-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+                    >
+                      {getApiErrorMessage(invitationsError, "Loading invitations")}
+                    </p>
+                  ) : invitations.length === 0 ? (
+                    <p className="px-5 py-6 text-sm text-slate-500">
+                      No invitations found.
+                    </p>
+                  ) : (
+                    <table className="w-full min-w-[640px] text-left text-sm">
+                      <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                        <tr>
+                          <th className="px-5 py-4">Name</th>
+                          <th className="px-5 py-4">Email</th>
+                          <th className="px-5 py-4">Status</th>
+                          <th className="px-5 py-4">Invited</th>
+                          <th className="px-5 py-4">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {invitations.map((invitation, index) => {
+                          const email =
+                            invitation.email || invitation.user?.email || "";
+                          const name =
+                            invitation.name || invitation.user?.name || "—";
+                          const status = invitation.status || "Pending";
+                          const sentAt =
+                            invitation.created_at || invitation.sent_at;
+
+                          return (
+                            <tr
+                              key={invitation.id || email || index}
+                              className="align-middle"
+                            >
+                              <td className="px-5 py-4 font-medium text-slate-700">
+                                {name}
+                              </td>
+                              <td className="px-5 py-4 text-slate-600">
+                                {email || "—"}
+                              </td>
+                              <td className="px-5 py-4 capitalize text-slate-600">
+                                {String(status).replace(/_/g, " ")}
+                              </td>
+                              <td className="whitespace-nowrap px-5 py-4 text-slate-600">
+                                {sentAt
+                                  ? new Date(sentAt).toLocaleDateString()
+                                  : "—"}
+                              </td>
+                              <td className="px-5 py-4">
+                                <button
+                                  type="button"
+                                  onClick={() => handleResendInvitation(email)}
+                                  disabled={
+                                    !email ||
+                                    isResendingInvitation
+                                  }
+                                  className="inline-flex items-center gap-2 font-semibold text-brand-blue hover:text-brand-orange disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  <FaEnvelope />
+                                  {resendingEmail === email
+                                    ? "Resending..."
+                                    : "Resend"}
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {isAbstractsPage && (
           <section id="submissions" className="px-6 py-8">
             <div className="mx-auto max-w-7xl">
               <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -334,27 +664,6 @@ export default function AdminDashboard() {
                   {error}
                 </p>
               )}
-
-              <div className="mb-6 grid gap-4 sm:grid-cols-3">
-                <div className="rounded-xl bg-white p-5 shadow-sm">
-                  <p className="text-sm text-slate-500">Total abstracts</p>
-                  <p className="mt-1 text-3xl font-bold text-brand-blue">
-                    {abstracts.length}
-                  </p>
-                </div>
-                <div className="rounded-xl bg-white p-5 shadow-sm">
-                  <p className="text-sm text-slate-500">Pending review</p>
-                  <p className="mt-1 text-3xl font-bold text-brand-blue">
-                    {pendingCount}
-                  </p>
-                </div>
-                <div className="rounded-xl bg-white p-5 shadow-sm">
-                  <p className="text-sm text-slate-500">With attachments</p>
-                  <p className="mt-1 text-3xl font-bold text-brand-blue">
-                    {attachmentCount}
-                  </p>
-                </div>
-              </div>
 
               <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
                 <h2 className="text-xl font-bold text-brand-blue">
@@ -480,10 +789,98 @@ export default function AdminDashboard() {
               </div>
             </div>
           </section>
+          )}
         </div>
       </div>
 
-      {editingId && (
+      {isInviteModalOpen && isInvitationsPage && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4">
+          <form
+            onSubmit={handleInviteSubmit}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="invite-user-heading"
+            className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl md:p-8"
+          >
+            <div className="mb-6 flex items-start justify-between gap-4">
+              <div>
+                <h2
+                  id="invite-user-heading"
+                  className="text-2xl font-bold text-brand-blue"
+                >
+                  Invite a user
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Enter the user’s name and email address.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsInviteModalOpen(false)}
+                aria-label="Close invite form"
+                className="rounded-lg px-3 py-1 text-2xl leading-none text-slate-500 hover:bg-slate-100"
+              >
+                ×
+              </button>
+            </div>
+
+            {inviteFeedback?.type === "error" && (
+              <p
+                role="alert"
+                className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+              >
+                {inviteFeedback.message}
+              </p>
+            )}
+
+            <div className="grid gap-4">
+              <label className="flex flex-col gap-2">
+                <span className="text-sm font-semibold text-slate-700">
+                  Name
+                </span>
+                <input
+                  name="name"
+                  type="text"
+                  autoComplete="name"
+                  required
+                  className="w-full rounded-lg border border-slate-200 px-4 py-3 outline-none focus:border-brand-secondary"
+                />
+              </label>
+              <label className="flex flex-col gap-2">
+                <span className="text-sm font-semibold text-slate-700">
+                  Email
+                </span>
+                <input
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  className="w-full rounded-lg border border-slate-200 px-4 py-3 outline-none focus:border-brand-secondary"
+                />
+              </label>
+            </div>
+
+            <div className="mt-6 flex flex-wrap justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setIsInviteModalOpen(false)}
+                className="rounded-lg border border-slate-200 px-5 py-3 font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isInvitingUser}
+                className="rounded-lg bg-brand-orange px-5 py-3 font-bold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isInvitingUser ? "Sending invitation..." : "Invite user"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {editingId && isAbstractsPage && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4">
           <form
             onSubmit={handleEditSubmit}
