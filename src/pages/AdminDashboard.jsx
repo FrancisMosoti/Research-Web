@@ -53,6 +53,7 @@ function mapAbstractSubmission(submission) {
 
   return {
     id: submission.id,
+    referenceNumber: submission.reference_number || "",
     title: submission.abstract_name || "",
     author: submission.author_name || "",
     email: submission.author_email || "",
@@ -669,9 +670,10 @@ export default function AdminDashboard() {
                 </div>
 
                 <div className="overflow-x-auto rounded-xl bg-white shadow-sm">
-                  <table className="w-full min-w-[1200px] text-left text-sm">
+                  <table className="w-full min-w-[1300px] text-left text-sm">
                     <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                       <tr>
+                        <th className="px-5 py-4">Reference number</th>
                         <th className="px-5 py-4">Abstract title</th>
                         <th className="px-5 py-4">Lead author</th>
                         <th className="px-5 py-4">Phone</th>
@@ -687,6 +689,9 @@ export default function AdminDashboard() {
                     <tbody className="divide-y divide-slate-100">
                       {filteredAbstracts.map((abstract) => (
                         <tr key={abstract.id} className="align-top">
+                          <td className="whitespace-nowrap px-5 py-4 font-medium text-slate-700">
+                            {abstract.referenceNumber || "—"}
+                          </td>
                           <td className="max-w-xs px-5 py-4">
                             <p className="max-w-48 truncate font-semibold text-brand-blue">
                               {abstract.title}
@@ -796,7 +801,7 @@ export default function AdminDashboard() {
                       {filteredAbstracts.length === 0 && (
                         <tr>
                           <td
-                            colSpan={10}
+                            colSpan={11}
                             className="px-5 py-12 text-center text-slate-500"
                           >
                             {search.trim()
