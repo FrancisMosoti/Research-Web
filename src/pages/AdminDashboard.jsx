@@ -1,16 +1,18 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import {
   FaDownload,
   FaEnvelope,
   FaEdit,
+  FaEye,
   FaFileAlt,
   FaSignOutAlt,
   FaTachometerAlt,
   FaTrash,
   FaUsers,
 } from "react-icons/fa";
+import Toast from "../components/Toast";
 import {
   authTokenStorageKey,
   authUserEmailStorageKey,
@@ -137,23 +139,48 @@ export default function AdminDashboard() {
     useUpdateAbstractStatusMutation();
   const [deleteAbstractSubmission, { isLoading: isDeletingSubmission }] =
     useDeleteAbstractSubmissionMutation();
-  const [actionError, setActionError] = useState("");
-  const [inviteFeedback, setInviteFeedback] = useState(null);
-  const [resendFeedback, setResendFeedback] = useState(null);
+  const [toast, setToast] = useState(null);
+  const [dismissedLoadError, setDismissedLoadError] = useState(null);
   const [resendingEmail, setResendingEmail] = useState("");
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState("");
+  const [abstractDetail, setAbstractDetail] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [logout, { isLoading: isLoggingOut }] = useLogoutMutation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const abstracts = submissions.map(mapAbstractSubmission);
-  const error =
-    actionError ||
-    (hasSubmissionError
-      ? getApiErrorMessage(submissionError, "Loading abstracts")
-      : "");
+  const loadErrorSource = isUsersPage
+    ? hasUsersError
+      ? usersError
+      : null
+    : isInvitationsPage
+      ? hasInvitationsError
+        ? invitationsError
+        : null
+      : hasSubmissionError
+        ? submissionError
+        : null;
+  const loadError = loadErrorSource
+    ? getApiErrorMessage(
+        loadErrorSource,
+        isUsersPage
+          ? "Loading users"
+          : isInvitationsPage
+            ? "Loading invitations"
+            : "Loading abstracts",
+      )
+    : "";
+  const pageErrorToast =
+    loadError && dismissedLoadError !== loadErrorSource
+      ? { type: "error", message: loadError }
+      : null;
+  const displayedToast = toast || pageErrorToast;
+  const dismissToast = useCallback(() => {
+    if (!toast && loadErrorSource) setDismissedLoadError(loadErrorSource);
+    setToast(null);
+  }, [loadErrorSource, toast]);
 
   if (!authToken) {
     return <Navigate to="/login" replace />;
@@ -189,7 +216,7 @@ export default function AdminDashboard() {
   function startEditing(abstract) {
     setEditingId(abstract.id);
     setEditForm({ id: abstract.id, status: abstract.status });
-    setActionError("");
+    setToast(null);
   }
 
   function updateEditField(event) {
@@ -201,7 +228,7 @@ export default function AdminDashboard() {
 
   async function handleEditSubmit(event) {
     event.preventDefault();
-    setActionError("");
+    setToast(null);
 
     try {
       await updateAbstractStatus({
@@ -210,8 +237,15 @@ export default function AdminDashboard() {
         token: authToken,
       }).unwrap();
       setEditingId("");
+      setToast({
+        type: "success",
+        message: "Abstract status updated successfully.",
+      });
     } catch (updateError) {
-      setActionError(getApiErrorMessage(updateError, "Updating status"));
+      setToast({
+        type: "error",
+        message: getApiErrorMessage(updateError, "Updating status"),
+      });
     }
   }
 
@@ -220,15 +254,22 @@ export default function AdminDashboard() {
       return;
     }
 
-    setActionError("");
+    setToast(null);
 
     try {
       await deleteAbstractSubmission({
         id: abstract.id,
         token: authToken,
       }).unwrap();
+      setToast({
+        type: "success",
+        message: "Abstract deleted successfully.",
+      });
     } catch (deleteError) {
-      setActionError(getApiErrorMessage(deleteError, "Deleting abstract"));
+      setToast({
+        type: "error",
+        message: getApiErrorMessage(deleteError, "Deleting abstract"),
+      });
     }
   }
 
@@ -238,7 +279,7 @@ export default function AdminDashboard() {
     const formData = new FormData(form);
     const name = String(formData.get("name"));
     const email = String(formData.get("email"));
-    setInviteFeedback(null);
+    setToast(null);
 
     try {
       const result = await inviteUser({
@@ -247,7 +288,7 @@ export default function AdminDashboard() {
         token: authToken,
       }).unwrap();
 
-      setInviteFeedback({
+      setToast({
         type: "success",
         message:
           typeof result?.message === "string"
@@ -257,7 +298,7 @@ export default function AdminDashboard() {
       setIsInviteModalOpen(false);
       form.reset();
     } catch (inviteError) {
-      setInviteFeedback({
+      setToast({
         type: "error",
         message: getApiErrorMessage(inviteError, "Inviting user"),
       });
@@ -265,7 +306,7 @@ export default function AdminDashboard() {
   }
 
   async function handleResendInvitation(email) {
-    setResendFeedback(null);
+    setToast(null);
     setResendingEmail(email);
 
     try {
@@ -274,7 +315,7 @@ export default function AdminDashboard() {
         token: authToken,
       }).unwrap();
 
-      setResendFeedback({
+      setToast({
         type: "success",
         message:
           typeof result?.message === "string"
@@ -282,7 +323,7 @@ export default function AdminDashboard() {
             : `Invitation resent to ${email}.`,
       });
     } catch (resendError) {
-      setResendFeedback({
+      setToast({
         type: "error",
         message: getApiErrorMessage(resendError, "Resending invitation"),
       });
@@ -293,12 +334,7 @@ export default function AdminDashboard() {
 
   const normalizedSearch = search.trim().toLowerCase();
   const filteredAbstracts = abstracts.filter((abstract) =>
-    [
-      abstract.title,
-      abstract.author,
-      abstract.institution,
-      abstract.category,
-    ]
+    [abstract.title, abstract.author, abstract.institution, abstract.category]
       .join(" ")
       .toLowerCase()
       .includes(normalizedSearch),
@@ -314,7 +350,11 @@ export default function AdminDashboard() {
     <main className="min-h-screen bg-brand-light">
       <div className="flex min-h-screen">
         <aside className="sticky top-0 flex h-screen w-16 shrink-0 flex-col bg-brand-blue px-2 py-4 text-white sm:w-56 sm:px-4 sm:py-7 lg:w-64 lg:px-5">
-          <Link to="/" aria-label="TVET CDACC home" className="flex justify-center">
+          <Link
+            to="/"
+            aria-label="TVET CDACC home"
+            className="flex justify-center"
+          >
             <img
               src="/images/tvetcdacc.png"
               alt="TVET CDACC home"
@@ -443,14 +483,6 @@ export default function AdminDashboard() {
                     </p>
                   </div>
                 </div>
-                {error && (
-                  <p
-                    role="alert"
-                    className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
-                  >
-                    {error}
-                  </p>
-                )}
                 <div className="mt-6 flex flex-wrap gap-3">
                   <Link
                     to="/admin/abstracts"
@@ -470,24 +502,17 @@ export default function AdminDashboard() {
           )}
 
           {isUsersPage && (
-          <section id="users" className="px-6 py-8">
-            <div className="mx-auto max-w-7xl">
-              <h2 className="mb-5 text-xl font-bold text-brand-blue">
-                All users
-              </h2>
-              <div className="overflow-x-auto rounded-xl bg-white shadow-sm">
+            <section id="users" className="px-6 py-8">
+              <div className="mx-auto max-w-7xl">
+                <h2 className="mb-5 text-xl font-bold text-brand-blue">
+                  All users
+                </h2>
+                <div className="overflow-x-auto rounded-xl bg-white shadow-sm">
                   {isLoadingUsers ? (
                     <p className="px-5 py-6 text-sm text-slate-500">
                       Loading users...
                     </p>
-                  ) : hasUsersError ? (
-                    <p
-                      role="alert"
-                      className="m-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800"
-                    >
-                      {getApiErrorMessage(usersError, "Loading users")}
-                    </p>
-                  ) : users.length === 0 ? (
+                  ) : hasUsersError ? null : users.length === 0 ? (
                     <p className="px-5 py-6 text-sm text-slate-500">
                       No users found.
                     </p>
@@ -513,9 +538,9 @@ export default function AdminDashboard() {
                       </tbody>
                     </table>
                   )}
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
           )}
 
           {isInvitationsPage && (
@@ -528,7 +553,7 @@ export default function AdminDashboard() {
                   <button
                     type="button"
                     onClick={() => {
-                      setInviteFeedback(null);
+                      setToast(null);
                       setIsInviteModalOpen(true);
                     }}
                     className="rounded-lg bg-brand-orange px-4 py-2 font-bold text-white transition hover:bg-orange-600"
@@ -536,39 +561,12 @@ export default function AdminDashboard() {
                     Invite user
                   </button>
                 </div>
-                {inviteFeedback?.type === "success" && (
-                  <p
-                    role="status"
-                    className="mb-5 rounded-lg bg-green-50 p-3 text-sm text-green-800"
-                  >
-                    {inviteFeedback.message}
-                  </p>
-                )}
-                {resendFeedback && (
-                  <p
-                    role={resendFeedback.type === "error" ? "alert" : "status"}
-                    className={`mb-5 rounded-lg p-3 text-sm ${
-                      resendFeedback.type === "error"
-                        ? "bg-red-50 text-red-800"
-                        : "bg-green-50 text-green-800"
-                    }`}
-                  >
-                    {resendFeedback.message}
-                  </p>
-                )}
                 <div className="overflow-x-auto rounded-xl bg-white shadow-sm">
                   {isLoadingInvitations ? (
                     <p className="px-5 py-6 text-sm text-slate-500">
                       Loading invitations...
                     </p>
-                  ) : hasInvitationsError ? (
-                    <p
-                      role="alert"
-                      className="m-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800"
-                    >
-                      {getApiErrorMessage(invitationsError, "Loading invitations")}
-                    </p>
-                  ) : invitations.length === 0 ? (
+                  ) : hasInvitationsError ? null : invitations.length === 0 ? (
                     <p className="px-5 py-6 text-sm text-slate-500">
                       No invitations found.
                     </p>
@@ -616,10 +614,7 @@ export default function AdminDashboard() {
                                 <button
                                   type="button"
                                   onClick={() => handleResendInvitation(email)}
-                                  disabled={
-                                    !email ||
-                                    isResendingInvitation
-                                  }
+                                  disabled={!email || isResendingInvitation}
                                   className="inline-flex items-center gap-2 font-semibold text-brand-blue hover:text-brand-orange disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                   <FaEnvelope />
@@ -640,155 +635,181 @@ export default function AdminDashboard() {
           )}
 
           {isAbstractsPage && (
-          <section id="submissions" className="px-6 py-8">
-            <div className="mx-auto max-w-7xl">
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-                <p className="max-w-3xl text-sm leading-6 text-slate-600">
-                  Abstracts are loaded from the submissions API. You can update
-                  their review status, delete submissions, and download uploaded
-                  documents.
-                </p>
-                <Link
-                  to="/abstracts"
-                  className="rounded-lg bg-brand-orange px-4 py-2 font-bold text-white transition hover:bg-orange-600"
-                >
-                  Add submission
-                </Link>
-              </div>
+            <section id="submissions" className="px-6 py-8">
+              <div className="mx-auto max-w-7xl">
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+                  <p className="max-w-3xl text-sm leading-6 text-slate-600">
+                    Abstracts are loaded from the submissions API. You can
+                    update their review status, delete submissions, and download
+                    uploaded documents.
+                  </p>
+                  <Link
+                    to="/abstracts"
+                    className="rounded-lg bg-brand-orange px-4 py-2 font-bold text-white transition hover:bg-orange-600"
+                  >
+                    Add submission
+                  </Link>
+                </div>
 
-              {error && (
-                <p
-                  role="alert"
-                  className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
-                >
-                  {error}
-                </p>
-              )}
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+                  <h2 className="text-xl font-bold text-brand-blue">
+                    Submitted abstracts
+                  </h2>
+                  <label className="sr-only" htmlFor="abstract-search">
+                    Search abstracts
+                  </label>
+                  <input
+                    id="abstract-search"
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Search title, author or institution"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 outline-none focus:border-brand-secondary sm:max-w-sm"
+                  />
+                </div>
 
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-                <h2 className="text-xl font-bold text-brand-blue">
-                  Submitted abstracts
-                </h2>
-                <label className="sr-only" htmlFor="abstract-search">
-                  Search abstracts
-                </label>
-                <input
-                  id="abstract-search"
-                  type="search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search title, author or institution"
-                  className="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 outline-none focus:border-brand-secondary sm:max-w-sm"
-                />
-              </div>
-
-              <div className="overflow-x-auto rounded-xl bg-white shadow-sm">
-                <table className="w-full min-w-[900px] text-left text-sm">
-                  <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                    <tr>
-                      <th className="px-5 py-4">Abstract</th>
-                      <th className="px-5 py-4">Lead author</th>
-                      <th className="px-5 py-4">Affiliation</th>
-                      <th className="px-5 py-4">Submitted</th>
-                      <th className="px-5 py-4">Status</th>
-                      <th className="px-5 py-4">Document</th>
-                      <th className="px-5 py-4">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {filteredAbstracts.map((abstract) => (
-                      <tr key={abstract.id} className="align-top">
-                        <td className="max-w-xs px-5 py-4">
-                          <p className="font-semibold text-brand-blue">
-                            {abstract.title}
-                          </p>
-                          <p className="mt-1 text-xs text-slate-500">
-                            {abstract.category}
-                          </p>
-                        </td>
-                        <td className="px-5 py-4">
-                          <p className="font-medium text-slate-700">
-                            {abstract.author}
-                          </p>
-                          <p className="mt-1 text-xs text-slate-500">
-                            {abstract.email}
-                          </p>
-                        </td>
-                        <td className="px-5 py-4 text-slate-600">
-                          <p>{abstract.institution}</p>
-                          <p className="mt-1 text-xs text-slate-500">
-                            {[abstract.city, abstract.country]
-                              .filter(Boolean)
-                              .join(", ")}
-                          </p>
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-4 text-slate-600">
-                          {new Date(abstract.submittedAt).toLocaleDateString()}
-                        </td>
-                        <td className="px-5 py-4">
-                          <span className="inline-flex rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-brand-orange">
-                            {getStatusLabel(abstract.status)}
-                          </span>
-                        </td>
-                        <td className="px-5 py-4">
-                          {abstract.documentPath ? (
-                            <a
-                              href={getDocumentUrl(abstract.documentPath)}
-                              download={abstract.fileName}
+                <div className="overflow-x-auto rounded-xl bg-white shadow-sm">
+                  <table className="w-full min-w-[1200px] text-left text-sm">
+                    <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                      <tr>
+                        <th className="px-5 py-4">Abstract title</th>
+                        <th className="px-5 py-4">Lead author</th>
+                        <th className="px-5 py-4">Phone</th>
+                        <th className="px-5 py-4">Country</th>
+                        <th className="px-5 py-4">Category</th>
+                        <th className="px-5 py-4">Submitted</th>
+                        <th className="px-5 py-4">Status</th>
+                        <th className="px-5 py-4">Summary</th>
+                        <th className="px-5 py-4">Document</th>
+                        <th className="px-5 py-4">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredAbstracts.map((abstract) => (
+                        <tr key={abstract.id} className="align-top">
+                          <td className="max-w-xs px-5 py-4">
+                            <p className="max-w-48 truncate font-semibold text-brand-blue">
+                              {abstract.title}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAbstractDetail({ abstract, field: "title" })
+                              }
+                              aria-label={`View full title for ${abstract.title}`}
+                              className="mt-2 inline-flex items-center gap-2 font-semibold text-brand-blue hover:text-brand-orange"
+                            >
+                              <FaEye aria-hidden="true" />
+                              View title
+                            </button>
+                          </td>
+                          <td className="px-5 py-4">
+                            <p className="font-medium text-slate-700">
+                              {abstract.author}
+                            </p>
+                            <p className="mt-1 text-xs text-slate-500">
+                              {abstract.email}
+                            </p>
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-4 text-slate-600">
+                            {abstract.phone || "—"}
+                          </td>
+                          <td className="px-5 py-4 text-slate-600">
+                            <p>{abstract.institution}</p>
+                            <p className="mt-1 text-xs text-slate-500">
+                              {[abstract.city, abstract.country]
+                                .filter(Boolean)
+                                .join(", ")}
+                            </p>
+                          </td>
+                          <td className="px-5 py-4 text-slate-600">
+                            {abstract.category || "—"}
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-4 text-slate-600">
+                            {new Date(
+                              abstract.submittedAt,
+                            ).toLocaleDateString()}
+                          </td>
+                          <td className="px-5 py-4">
+                            <span className="inline-flex rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-brand-orange">
+                              {getStatusLabel(abstract.status)}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAbstractDetail({
+                                  abstract,
+                                  field: "summary",
+                                })
+                              }
+                              aria-label={`View summary for ${abstract.title}`}
                               className="inline-flex items-center gap-2 font-semibold text-brand-blue hover:text-brand-orange"
                             >
-                              <FaDownload />
-                              Download
-                            </a>
-                          ) : (
-                            <span className="text-slate-400">No file</span>
-                          )}
-                          {abstract.fileName && (
-                            <p className="mt-1 max-w-36 truncate text-xs text-slate-500">
-                              {abstract.fileName}
-                            </p>
-                          )}
-                        </td>
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-3">
-                            <button
-                              type="button"
-                              onClick={() => startEditing(abstract)}
-                              aria-label={`Update status for ${abstract.title}`}
-                              className="inline-flex items-center gap-1 font-semibold text-brand-blue hover:text-brand-orange"
-                            >
-                              <FaEdit /> Status
+                              <FaEye aria-hidden="true" />
+                              View summary
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDelete(abstract)}
-                              disabled={isDeletingSubmission}
-                              aria-label={`Delete ${abstract.title}`}
-                              className="inline-flex items-center gap-1 font-semibold text-red-600 hover:text-red-800 disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                              <FaTrash /> Delete
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                    {filteredAbstracts.length === 0 && (
-                      <tr>
-                        <td
-                          colSpan={7}
-                          className="px-5 py-12 text-center text-slate-500"
-                        >
-                          {search.trim()
-                            ? "No abstracts match your search."
-                            : "No abstracts have been submitted yet."}
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
+                          </td>
+                          <td className="px-5 py-4">
+                            {abstract.documentPath ? (
+                              <a
+                                href={getDocumentUrl(abstract.documentPath)}
+                                download={abstract.fileName}
+                                className="inline-flex items-center gap-2 font-semibold text-brand-blue hover:text-brand-orange"
+                              >
+                                <FaDownload />
+                                Download
+                              </a>
+                            ) : (
+                              <span className="text-slate-400">No file</span>
+                            )}
+                            {abstract.fileName && (
+                              <p className="mt-1 max-w-36 truncate text-xs text-slate-500">
+                                {abstract.fileName}
+                              </p>
+                            )}
+                          </td>
+                          <td className="px-5 py-4">
+                            <div className="flex items-center gap-3">
+                              <button
+                                type="button"
+                                onClick={() => startEditing(abstract)}
+                                aria-label={`Update status for ${abstract.title}`}
+                                className="inline-flex items-center gap-1 font-semibold text-brand-blue hover:text-brand-orange"
+                              >
+                                <FaEdit /> Status
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(abstract)}
+                                disabled={isDeletingSubmission}
+                                aria-label={`Delete ${abstract.title}`}
+                                className="inline-flex items-center gap-1 font-semibold text-red-600 hover:text-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <FaTrash /> Delete
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                      {filteredAbstracts.length === 0 && (
+                        <tr>
+                          <td
+                            colSpan={10}
+                            className="px-5 py-12 text-center text-slate-500"
+                          >
+                            {search.trim()
+                              ? "No abstracts match your search."
+                              : "No abstracts have been submitted yet."}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
           )}
         </div>
       </div>
@@ -823,15 +844,6 @@ export default function AdminDashboard() {
                 ×
               </button>
             </div>
-
-            {inviteFeedback?.type === "error" && (
-              <p
-                role="alert"
-                className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
-              >
-                {inviteFeedback.message}
-              </p>
-            )}
 
             <div className="grid gap-4">
               <label className="flex flex-col gap-2">
@@ -880,6 +892,57 @@ export default function AdminDashboard() {
         </div>
       )}
 
+      {abstractDetail && isAbstractsPage && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="abstract-detail-heading"
+            className="my-8 w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl md:p-8"
+          >
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div>
+                <h2
+                  id="abstract-detail-heading"
+                  className="text-2xl font-bold text-brand-blue"
+                >
+                  {abstractDetail.field === "title"
+                    ? "Abstract title"
+                    : "Abstract summary"}
+                </h2>
+                {abstractDetail.field === "summary" && (
+                  <p className="mt-2 text-sm font-semibold text-slate-600">
+                    {abstractDetail.abstract.title}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setAbstractDetail(null)}
+                aria-label="Close abstract details"
+                className="rounded-lg px-3 py-1 text-2xl leading-none text-slate-500 hover:bg-slate-100"
+              >
+                ×
+              </button>
+            </div>
+            <p className="whitespace-pre-wrap break-words leading-7 text-slate-700">
+              {abstractDetail.field === "title"
+                ? abstractDetail.abstract.title || "No title provided."
+                : abstractDetail.abstract.summary || "No summary provided."}
+            </p>
+            <div className="mt-6 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setAbstractDetail(null)}
+                className="rounded-lg bg-brand-blue px-5 py-3 font-semibold text-white hover:bg-blue-900"
+              >
+                Close
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
       {editingId && isAbstractsPage && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4">
           <form
@@ -908,15 +971,6 @@ export default function AdminDashboard() {
                 ×
               </button>
             </div>
-
-            {actionError && (
-              <p
-                role="alert"
-                className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
-              >
-                {actionError}
-              </p>
-            )}
 
             <div className="grid gap-4">
               <label className="flex flex-col gap-2">
@@ -963,6 +1017,13 @@ export default function AdminDashboard() {
             </div>
           </form>
         </div>
+      )}
+      {displayedToast && (
+        <Toast
+          type={displayedToast.type}
+          message={displayedToast.message}
+          onClose={dismissToast}
+        />
       )}
     </main>
   );

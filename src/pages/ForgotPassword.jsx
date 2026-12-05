@@ -1,22 +1,24 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
+import Toast from "../components/Toast";
 import { useForgotPasswordMutation } from "../services/abstractApi";
 
 export default function ForgotPassword() {
-  const [feedback, setFeedback] = useState(null);
+  const [toast, setToast] = useState(null);
   const [requestPasswordReset, { isLoading }] = useForgotPasswordMutation();
+  const dismissToast = useCallback(() => setToast(null), []);
 
   async function handleSubmit(event) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
-    setFeedback(null);
+    setToast(null);
 
     try {
       const result = await requestPasswordReset({
         email: String(formData.get("email")),
       }).unwrap();
 
-      setFeedback({
+      setToast({
         type: "success",
         message:
           typeof result?.message === "string"
@@ -36,7 +38,7 @@ export default function ForgotPassword() {
                 ? "Could not connect to the password reset API."
                 : `Password reset request failed (${status || "unknown error"}).`;
 
-      setFeedback({ type: "error", message });
+      setToast({ type: "error", message });
     }
   }
 
@@ -83,15 +85,6 @@ export default function ForgotPassword() {
             {isLoading ? "Sending..." : "Send Reset Instructions"}
           </button>
 
-          {feedback && (
-            <p
-              role={feedback.type === "error" ? "alert" : "status"}
-              className="mt-4 rounded-lg bg-white p-3 text-sm leading-5 text-brand-blue"
-            >
-              {feedback.message}
-            </p>
-          )}
-
           <Link
             to="/login"
             className="mt-4 block text-center text-sm text-white hover:text-orange-200"
@@ -100,6 +93,13 @@ export default function ForgotPassword() {
           </Link>
         </form>
       </section>
+      {toast && (
+        <Toast
+          type={toast.type}
+          message={toast.message}
+          onClose={dismissToast}
+        />
+      )}
     </main>
   );
 }
